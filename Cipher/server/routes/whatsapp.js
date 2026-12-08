@@ -1,4 +1,5 @@
 'use strict';
+const { MODEL, QUICK, textOf } = require('../services/ai_model');
 const { notifyQuoteReceived, getPhone } = require('../services/whatsapp_notifications');
 const express = require('express');
 const router = express.Router();
@@ -168,10 +169,10 @@ router.post('/webhook', express.urlencoded({ extended: false }), async (req, res
     console.log('[WHATSAPP] API KEY exists:', !!KEY, 'User:', user.fullName);
     if (KEY) {
       try {
-        const r = await fetch('https://api.anthropic.com/v1/messages', { method:'POST', headers:{'Content-Type':'application/json','x-api-key':KEY,'anthropic-version':'2023-06-01'}, body:JSON.stringify({model:'claude-sonnet-4-5',max_tokens:300,system,messages}) });
+        const r = await fetch('https://api.anthropic.com/v1/messages', { method:'POST', headers:{'Content-Type':'application/json','x-api-key':KEY,'anthropic-version':'2023-06-01'}, body:JSON.stringify({model: MODEL, ...QUICK, max_tokens: 600,system,messages}) });
         const d = await r.json();
         console.log('[WHATSAPP] API response type:', d.type, 'content:', d.content ? d.content.length : 0);
-        if (d.content && d.content[0]) reply = d.content[0].text;
+        if (textOf(d)) reply = textOf(d);
         else console.error('[WHATSAPP] API error:', JSON.stringify(d).substring(0,200));
       } catch(apiErr) { console.error('[WHATSAPP] API fetch error:', apiErr.message); }
     }

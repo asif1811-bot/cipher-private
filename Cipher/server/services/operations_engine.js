@@ -1,4 +1,5 @@
 'use strict';
+const { MODEL, QUICK, textOf } = require('./ai_model');
 const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
 const { sendWA } = require('./whatsapp_notifications');
@@ -102,12 +103,12 @@ async function mineAndPublishReview(requestId, rating) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
       body: JSON.stringify({
-        model: 'claude-sonnet-4-5', max_tokens: 100,
+        model: MODEL, ...QUICK, max_tokens: 200,
         messages: [{ role: 'user', content: 'Write a 1-sentence anonymised testimonial for Consiere AI concierge based on this completed request: "' + (req.description||req.category) + '". Format: "A [city/profession] [member/client] needed [brief description]. Alina [what happened]. [Outcome]." Keep under 25 words. Do not use names.' }]
       })
     });
     const d = await response.json();
-    const testimonial = d.content?.[0]?.text?.trim();
+    const testimonial = textOf(d).trim();
     if (!testimonial) return;
     // Save as a content post for the testimonials page
     await prisma.contentPost.create({
@@ -217,7 +218,7 @@ async function runDailyHealthCheck() {
       const r = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify({ model: 'claude-haiku-4-5-20251001', max_tokens: 10, messages: [{ role: 'user', content: 'ping' }] })
+        body: JSON.stringify({ model: MODEL, ...QUICK, max_tokens: 10, messages: [{ role: 'user', content: 'ping' }] })
       });
       checks.push({ name: 'Anthropic AI', status: r.ok ? '✅' : '⚠️', detail: 'HTTP ' + r.status });
     } catch(e) { checks.push({ name: 'Anthropic AI', status: '🔴', detail: e.message.substr(0,50) }); }

@@ -1,4 +1,5 @@
 'use strict';
+const { MODEL, QUICK, textOf } = require('./ai_model');
 const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
 const { sendWA } = require('./whatsapp_notifications');
@@ -13,10 +14,11 @@ async function callClaude(prompt, maxTokens) {
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: 'claude-sonnet-4-5', max_tokens: maxTokens||300, messages: [{ role: 'user', content: prompt }] })
+      body: JSON.stringify({ model: MODEL, ...QUICK, max_tokens: (maxTokens||300) * 2, messages: [{ role: 'user', content: prompt }] })
     });
     const d = await r.json();
-    return d.content?.[0]?.text || '';
+    if (!d.content) console.error('[CLAUDE]', JSON.stringify(d).substring(0, 200));
+    return textOf(d);
   } catch(e) { console.error('[CLAUDE]', e.message); return ''; }
 }
 

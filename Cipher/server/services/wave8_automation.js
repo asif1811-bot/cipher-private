@@ -1,4 +1,5 @@
 'use strict';
+const { MODEL, QUICK, textOf } = require('./ai_model');
 const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
 const { sendWA } = require('./whatsapp_notifications');
@@ -362,10 +363,10 @@ async function nlAnalyticsQuery(question) {
     const response = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: 'claude-sonnet-4-5', max_tokens: 200, messages: [{ role: 'user', content: prompt }] })
+      body: JSON.stringify({ model: MODEL, ...QUICK, max_tokens: 400, messages: [{ role: 'user', content: prompt }] })
     });
     const d = await response.json();
-    const answer = d.content?.[0]?.text || 'Unable to generate answer';
+    const answer = textOf(d) || 'Unable to generate answer';
     return { success: true, answer, data };
   } catch(e) { return { success: false, error: e.message }; }
 }
@@ -391,10 +392,11 @@ async function checkAndFirePRMilestones() {
       const response = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify({ model: 'claude-sonnet-4-5', max_tokens: 400, messages: [{ role: 'user', content: prompt }] })
+        body: JSON.stringify({ model: MODEL, ...QUICK, max_tokens: 800, messages: [{ role: 'user', content: prompt }] })
       });
       const d = await response.json();
-      const prContent = d.content?.[0]?.text || '';
+      const prContent = textOf(d);
+      if (!prContent) continue; // never record a milestone with an empty press release
       await prisma.pRRelease.create({ data: { title: 'Milestone: ' + milestone.title, content: prContent, milestone: milestone.key } });
       await sendWA('+61413536700',
         '📣 *PR Milestone Reached: ' + milestone.title + '*\n\nAuto-generated press release ready for review.\n\nCheck Admin → PR Releases to approve and send.'
@@ -485,10 +487,10 @@ async function generateCaseStudy(requestId) {
     const response = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: 'claude-sonnet-4-5', max_tokens: 300, messages: [{ role: 'user', content: prompt }] })
+      body: JSON.stringify({ model: MODEL, ...QUICK, max_tokens: 600, messages: [{ role: 'user', content: prompt }] })
     });
     const d = await response.json();
-    const content = d.content?.[0]?.text;
+    const content = textOf(d);
     if (!content) return;
     await prisma.caseStudy.create({
       data: { requestId, title: req.category + ' — ' + new Date().toLocaleDateString('en-AU'), content, category: req.category }

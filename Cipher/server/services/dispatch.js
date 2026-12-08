@@ -1,4 +1,5 @@
 'use strict';
+const { MODEL, QUICK, textOf } = require('./ai_model');
 const { findAndOutreachUnregisteredVendors } = require('./unregistered_vendor');
 let alinaAuto = null; try { alinaAuto = require('./alina_automation'); } catch(e) {}
 const { PrismaClient } = require('@prisma/client');
@@ -66,10 +67,10 @@ async function classifyRequest(description, category) {
         const r = await fetch('https://api.anthropic.com/v1/messages', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-api-key': KEY, 'anthropic-version': '2023-06-01' },
-          body: JSON.stringify({ model: 'claude-sonnet-4-5', max_tokens: 150, messages: [{ role: 'user', content: 'For this ' + category + ' concierge request: "' + description.substring(0,200) + '". Respond ONLY with JSON: {"urgency":"CRITICAL|URGENT|STANDARD","location":"city or Sydney","summary":"one sentence max 80 chars","estimatedValue":"AUD estimate e.g. $200-500"}' }] })
+          body: JSON.stringify({ model: MODEL, ...QUICK, max_tokens: 300, messages: [{ role: 'user', content: 'For this ' + category + ' concierge request: "' + description.substring(0,200) + '". Respond ONLY with JSON: {"urgency":"CRITICAL|URGENT|STANDARD","location":"city or Sydney","summary":"one sentence max 80 chars","estimatedValue":"AUD estimate e.g. $200-500"}' }] })
         });
         const data = await r.json();
-        const parsed = JSON.parse(data.content[0].text.trim().replace(/```json|```/g,'').trim());
+        const parsed = JSON.parse(textOf(data).trim().replace(/```json|```/g,'').trim());
         return { category: category.toUpperCase(), subcategory: procSubcategory, ...parsed };
       } catch(e) {}
     }
@@ -89,10 +90,10 @@ async function classifyRequest(description, category) {
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-api-key': KEY, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: 'claude-sonnet-4-5', max_tokens: 200, messages: [{ role: 'user', content: 'Classify this luxury concierge request: "' + description.substring(0,300) + '". Respond ONLY with JSON: {"category":"AVIATION|TRANSPORT|YACHT|DINING|HOTEL|SECURITY|MEDICAL|PROCUREMENT|EVENT|RELOCATION|HOME|OTHER","urgency":"CRITICAL|URGENT|STANDARD","location":"city or Sydney","summary":"one sentence","estimatedValue":"AUD estimate"}' }] })
+      body: JSON.stringify({ model: MODEL, ...QUICK, max_tokens: 400, messages: [{ role: 'user', content: 'Classify this luxury concierge request: "' + description.substring(0,300) + '". Respond ONLY with JSON: {"category":"AVIATION|TRANSPORT|YACHT|DINING|HOTEL|SECURITY|MEDICAL|PROCUREMENT|EVENT|RELOCATION|HOME|OTHER","urgency":"CRITICAL|URGENT|STANDARD","location":"city or Sydney","summary":"one sentence","estimatedValue":"AUD estimate"}' }] })
     });
     const data = await r.json();
-    return JSON.parse(data.content[0].text.trim().replace(/```json|```/g,'').trim());
+    return JSON.parse(textOf(data).trim().replace(/```json|```/g,'').trim());
   } catch(e) {
     for (const [cat, words] of Object.entries(KEYWORDS)) {
       if (words.some(w => desc.includes(w))) return { category: cat, urgency: 'STANDARD', location: 'Sydney', summary: description.substring(0,200), estimatedValue: 'TBC' };

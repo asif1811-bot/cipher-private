@@ -1,4 +1,5 @@
 'use strict';
+const { MODEL, QUICK, textOf } = require('../services/ai_model');
 const express = require('express');
 const router = express.Router();
 const { PrismaClient } = require('@prisma/client');
@@ -207,10 +208,11 @@ if (msg_lower.includes('hi') || msg_lower.includes('hello') || msg_lower.include
       const r = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-api-key': KEY, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify({ model: 'claude-sonnet-4-5', max_tokens: 500, system: systemPrompt, messages })
+        body: JSON.stringify({ model: MODEL, ...QUICK, max_tokens: 1000, system: systemPrompt, messages })
       });
       const data = await r.json();
-      if (data.content && data.content[0]) botReply = data.content[0].text;
+      if (textOf(data)) botReply = textOf(data);
+      else console.error('[ALINA] AI error:', JSON.stringify(data).substring(0, 200));
     }
     console.log('[ALINA RAW REPLY]', botReply.substring(0,300));
     const requestMatch = botReply.match(/\[REQUEST:([A-Z]+):([^\]]+)\]/);
